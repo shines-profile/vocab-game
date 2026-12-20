@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#040b24">
+  <title>Star TOEIC — Cuộc Phiêu Lưu Từ Vựng Vũ Trụ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/styles/main.css">
+</head>
+<body>
+  <div class="app-outer">
+    <main class="phone-frame screen-home" id="phoneFrame">
+      <!-- Layered Parallax Space Background -->
+      <div class="space-bg" aria-hidden="true">
+        <div class="bg-layer bg-sky"></div>
+        <div class="bg-layer bg-planets"></div>
+        <div class="bg-layer bg-lunar"></div>
+      </div>
+
+      <!-- Canvas FX: Twinkling stars & energy bursts -->
+      <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
+
+      <!-- ====================================================
+           HOME SCREEN — Chọn bộ CSV & Lesson
+           ==================================================== -->
+      <section class="screen" id="homeScreen" aria-label="Màn hình chọn bài">
+        <header class="home-header">
+          <div class="brand-hero">
+            <img id="homeMascot" class="brand-mascot" alt="Robot phi hành gia Star TOEIC">
+            <div class="brand-text">
+              <h1 class="brand-title">STAR TOEIC</h1>
+              <p class="brand-subtitle" id="homeSubtitle">Phiêu lưu từ vựng vũ trụ</p>
+            </div>
+          </div>
+          <div class="home-star-pill" title="Tổng sao tốt nhất đã đạt">
+            <img src="public/assets/images/cozy_icon_star.png" alt="Sao">
+            <span id="homeTotalStars">0</span>
+          </div>
+        </header>
+
+        <!-- 3 Pack Tabs -->
+        <div class="pack-tabs" id="packTabs" role="tablist" aria-label="Chọn gói từ vựng"></div>
+
+        <!-- Lesson Bar + Round Length -->
+        <div class="lesson-bar">
+          <div class="lesson-bar-title" id="lessonBarTitle">Danh sách bài học</div>
+          <div class="round-pills" id="roundPills" role="group" aria-label="Số câu mỗi lượt">
+            <button type="button" class="round-pill" data-len="10">10 từ</button>
+            <button type="button" class="round-pill" data-len="15">15 từ</button>
+            <button type="button" class="round-pill" data-len="all">Tất cả</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Lesson Grid -->
+        <div class="lesson-list-scroll">
+          <div class="lesson-grid" id="lessonGrid"></div>
+        </div>
+
+        <div class="home-footer-note" id="homeFooterNote">
+          Dữ liệu lưu tự động trên trình duyệt • Nhấn bài để phóng tàu!
+        </div>
+      </section>
+
+      <!-- ====================================================
+           PLAY SCREEN — Màn hình Chơi game
+           ==================================================== -->
+      <section class="screen hidden" id="playScreen" aria-label="Màn hình chơi game">
+        <!-- Header HUD -->
+        <header class="play-header">
+          <button type="button" class="icon-btn" id="playBackBtn" aria-label="Quay lại chọn bài" title="Quay lại">
+            <img src="public/assets/images/cozy_icon_back.png" alt="Quay lại">
+          </button>
+
+          <div class="hud-center">
+            <div class="hud-capsule hud-score" title="Điểm năng lượng sao">
+              <img src="public/assets/images/cozy_icon_star.png" alt="Sao">
+              <span id="hudScore">0</span>
+            </div>
+            <div class="hud-capsule hud-lives" id="hudLivesBox" title="Tim (mạng)">
+              <img src="public/assets/images/cozy_icon_heart.png" alt="Tim">
+              <span id="hudLives">3</span>
+            </div>
+            <div class="hud-capsule hud-timer" id="hudTimerBox" title="Thời gian còn lại">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#8b5a2b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="13" r="8"></circle>
+                <path d="M12 9v4l2.5 1.5"></path>
+                <path d="M9 2h6"></path>
+              </svg>
+              <span id="hudTimer">1:35</span>
+            </div>
+          </div>
+
+          <button type="button" class="icon-btn" id="playPauseBtn" aria-label="Tạm dừng" title="Tạm dừng (P)">
+            <img src="public/assets/images/cozy_icon_pause.png" alt="Tạm dừng">
+          </button>
+        </header>
+
+        <!-- Sub-info strip -->
+        <div class="hud-subbar">
+          <span id="hudLessonTag">Gói 1 · Lesson 01</span>
+          <span class="streak-badge" id="streakBadge">⚡ Chuỗi x2</span>
+          <span id="hudCounter">1/10</span>
+        </div>
+
+        <!-- Vietnamese Question Capsule & Progress Dots -->
+        <div class="question-zone">
+          <div class="question-capsule" id="questionCapsule">
+            <div class="question-content">
+              <span class="question-label">Chọn từ tiếng Anh tương ứng</span>
+              <h2 class="question-word" id="questionWord">...</h2>
+            </div>
+          </div>
+          <div class="progress-dots" id="progressDots" aria-label="Tiến độ lượt chơi"></div>
+        </div>
+
+        <!-- 2x3 Hex-Capsule Answer Grid -->
+        <div class="hex-grid-wrap" id="hexGridWrap">
+          <div class="hex-grid" id="hexGrid"></div>
+        </div>
+
+        <!-- Compact Feedback Strip -->
+        <div class="feedback-strip" id="feedbackStrip"></div>
+
+        <!-- Moon Stage: Robot Mascot & Star Drone Hint -->
+        <footer class="moon-stage">
+          <div class="mascot-wrap">
+            <img id="robotMascot" class="robot-img mood-idle" alt="Robot phi hành gia">
+            <div class="robot-bubble" id="robotBubble">Sẵn sàng khám phá nào! 🚀</div>
+          </div>
+
+          <button type="button" class="hint-drone-btn" id="hintDroneBtn" title="Drone gợi ý: loại 2 đáp án sai (phím H)">
+            <span class="hint-count-badge" id="hintCountBadge">3</span>
+            <img id="droneHintImg" alt="Drone ngôi sao gợi ý">
+            <span class="hint-label" id="hintLabel">Gợi ý</span>
+          </button>
+        </footer>
+      </section>
+
+      <!-- ====================================================
+           PAUSE MODAL
+           ==================================================== -->
+      <div class="modal-backdrop hidden" id="pauseModal" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <div class="modal-card">
+          <h2 class="modal-title" id="pauseTitle">TẠM DỪNG</h2>
+          <p class="modal-sub" id="pauseSub">Con tàu đang neo ngoài quỹ đạo</p>
+
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <span>Nhạc nền vũ trụ</span>
+              <button type="button" class="chip-btn active" id="pauseBgmBtn">BẬT</button>
+            </div>
+            <div class="toggle-row">
+              <span>Hiệu ứng âm thanh (SFX)</span>
+              <button type="button" class="chip-btn active" id="pauseSfxBtn">BẬT</button>
+            </div>
+            <div class="toggle-row">
+              <span>Giọng phát âm tiếng Anh</span>
+              <button type="button" class="chip-btn active" id="pauseAccentBtn">en-US</button>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-primary" id="resumeBtn">▶ Tiếp tục nhiệm vụ</button>
+            <div class="modal-actions-row">
+              <button type="button" class="btn-secondary" id="restartFromPauseBtn">↻ Chơi lại</button>
+              <button type="button" class="btn-secondary" id="exitToHomeBtn">⌂ Chọn bài</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           SUMMARY MODAL — Tổng kết lượt chơi
+           ==================================================== -->
+      <div class="modal-backdrop hidden" id="summaryModal" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+        <div class="modal-card">
+          <div class="summary-hero">
+            <img id="summaryArt" class="summary-art" alt="Biểu tượng kết quả">
+            <h2 class="modal-title" id="summaryTitle">HOÀN THÀNH!</h2>
+            <p class="modal-sub" id="summarySub">Xuất sắc, phi hành gia!</p>
+            <div class="summary-stars" id="summaryStars">
+              <img src="public/assets/images/cozy_icon_star.png" alt="Sao 1">
+              <img src="public/assets/images/cozy_icon_star.png" alt="Sao 2">
+              <img src="public/assets/images/cozy_icon_star.png" alt="Sao 3">
+            </div>
+          </div>
+
+          <div class="summary-stats">
+            <div class="stat-box">
+              <div class="stat-val gold" id="sumScore">0</div>
+              <div class="stat-lbl">ĐIỂM SAO</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val green" id="sumAccuracy">0%</div>
+              <div class="stat-lbl">CHÍNH XÁC</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" id="sumStreak">0</div>
+              <div class="stat-lbl">CHUỖI DÀI</div>
+            </div>
+          </div>
+
+          <div class="review-heading" id="reviewHeading">Danh sách từ vựng trong lượt</div>
+          <div class="review-list" id="reviewList"></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-gold" id="nextLessonBtn">➜ Bài tiếp theo</button>
+            <div class="modal-actions-row">
+              <button type="button" class="btn-primary" id="replayBtn">↻ Chơi lại</button>
+              <button type="button" class="btn-secondary" id="summaryHomeBtn">⌂ Chọn bài</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           CSV IMPORT MODAL — Nạp nhanh CSV trực tiếp
+           ==================================================== -->
+      <div class="modal-backdrop hidden" id="csvModal" role="dialog" aria-modal="true" aria-labelledby="csvTitle">
+        <div class="modal-card">
+          <h2 class="modal-title" id="csvTitle">NẠP FILE CSV</h2>
+          <p class="modal-sub">Thay nhanh dữ liệu Gói 1 / 2 / 3 bằng file CSV chuẩn chamtoeic</p>
+
+          <label for="csvTargetPack" style="font-size:12px;font-weight:800;color:#bae6fd;margin-bottom:4px;">Chọn gói muốn thay thế:</label>
+          <select id="csvTargetPack" class="csv-select">
+            <option value="pack1">Gói 1 (chamtoeic_tu_vung (1).csv)</option>
+            <option value="pack2">Gói 2 (chamtoeic_tu_vung (2).csv)</option>
+            <option value="pack3">Gói 3 (chamtoeic_tu_vung (3).csv)</option>
+          </select>
+
+          <div class="csv-drop-zone">
+            <div>Cột cần có: <strong>Lesson, Từ vựng, Phiên âm, Loại từ, Nghĩa tiếng Việt, Ví dụ (EN), Nghĩa ví dụ (VI)</strong></div>
+            <input type="file" id="csvFileInput" accept=".csv,text/csv" class="csv-file-input">
+          </div>
+
+          <div class="csv-status" id="csvStatus"></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="closeCsvModalBtn">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Zero-CORS precompiled vocabulary bundle (generated from 3 CSV files) -->
+  <script src="src/data/toeic_vocab.js"></script>
+  <!-- Game modules -->
+  <script src="src/js/assets.js"></script>
+  <script src="src/js/storage.js"></script>
+  <script src="src/js/audio.js"></script>
+  <script src="src/js/csv-parser.js"></script>
+  <script src="src/js/particles.js"></script>
+  <script src="src/js/game-engine.js"></script>
+  <script src="src/js/app.js"></script>
+</body>
+</html>
