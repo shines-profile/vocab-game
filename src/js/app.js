@@ -49,12 +49,16 @@
 
   function cacheDom() {
     [
-      'phoneFrame', 'fxCanvas', 'homeScreen', 'playScreen',
+      'phoneFrame', 'fxCanvas', 'startScreen', 'homeScreen', 'playScreen',
+      'startMascot', 'playerNameDisplay', 'openNameModalBtn', 'nameGateModal',
+      'playerNameInput', 'saveNameBtn', 'nameSavedHint',
+      'startRaceBtn', 'leaderboardList', 'backToStartBtn',
       'homeMascot', 'homeSubtitle', 'homeTotalStars',
       'packTabs', 'lessonBarTitle', 'roundPills', 'lessonGrid', 'homeFooterNote',
       'playBackBtn', 'playPauseBtn', 'hudScore', 'hudLives', 'hudLivesBox',
       'hudTimer', 'hudTimerBox', 'hudLessonTag', 'streakBadge', 'hudCounter',
-      'questionCapsule', 'questionWord', 'progressDots', 'hexGridWrap', 'hexGrid',
+      'questionCapsule', 'questionLabel', 'questionWord', 'meaningBatch',
+      'progressDots', 'hexGridWrap', 'hexGrid',
       'feedbackStrip', 'robotMascot', 'robotBubble', 'hintDroneBtn',
       'hintCountBadge', 'droneHintImg', 'hintLabel',
       'pauseModal', 'pauseSub', 'pauseBgmBtn', 'pauseSfxBtn', 'pauseAccentBtn',
@@ -125,22 +129,65 @@
   }
 
   function showScreen(name) {
-    if (name === 'home') {
-      stopTimers();
-      dom.homeScreen.classList.remove('hidden');
-      dom.playScreen.classList.add('hidden');
-      dom.phoneFrame.classList.add('screen-home');
-      dom.phoneFrame.classList.remove('screen-play');
-      dom.pauseModal.classList.add('hidden');
-      dom.summaryModal.classList.add('hidden');
-      renderHome();
-    } else {
-      dom.homeScreen.classList.add('hidden');
+    dom.startScreen.classList.add('hidden');
+    if (dom.homeScreen) dom.homeScreen.classList.add('hidden');
+    dom.playScreen.classList.add('hidden');
+    dom.pauseModal.classList.add('hidden');
+    dom.summaryModal.classList.add('hidden');
+
+    if (name === 'play') {
       dom.playScreen.classList.remove('hidden');
       dom.phoneFrame.classList.remove('screen-home');
       dom.phoneFrame.classList.add('screen-play');
+    } else {
+      stopTimers();
+      dom.startScreen.classList.remove('hidden');
+      dom.phoneFrame.classList.add('screen-home');
+      dom.phoneFrame.classList.remove('screen-play');
+      renderStartScreen();
     }
     if (fx) fx.resize();
+  }
+
+  // ---------- START / ARENA SCREEN ----------
+  function renderStartScreen() {
+    var name = Storage.getPlayerName();
+    if (dom.playerNameDisplay) {
+      dom.playerNameDisplay.textContent = name || '—';
+    }
+    if (dom.playerNameInput) {
+      dom.playerNameInput.value = name;
+    }
+    renderLeaderboard(dom.leaderboardList);
+    if (!Storage.hasPlayerName() && dom.nameGateModal) {
+      dom.nameGateModal.classList.remove('hidden');
+      global.setTimeout(function () {
+        if (dom.playerNameInput) dom.playerNameInput.focus();
+      }, 120);
+    } else if (dom.nameGateModal) {
+      dom.nameGateModal.classList.add('hidden');
+    }
+  }
+
+  function renderLeaderboard(container) {
+    if (!container) return;
+    var list = Storage.getLeaderboard();
+    container.innerHTML = '';
+    if (list.length === 0) {
+      container.innerHTML = '<div style="text-align:center;padding:18px 12px;color:#8b5a2b;font-size:13px;font-weight:700;">Chưa có kỷ lục nào. Hãy chơi để ghi danh!</div>';
+      return;
+    }
+    list.slice(0, 10).forEach(function (row, idx) {
+      var rank = idx + 1;
+      var el = document.createElement('div');
+      el.className = 'lb-row' + (row.isCurrent ? ' is-me' : '');
+      var rankCls = rank <= 3 ? (' top-' + rank) : '';
+      el.innerHTML =
+        '<span class="lb-rank' + rankCls + '">' + rank + '</span>' +
+        '<span class="lb-name">' + escapeHtml(row.name) + '</span>' +
+        '<span class="lb-score">' + (row.score || 0) + '</span>';
+      container.appendChild(el);
+    });
   }
 
   function stopTimers() {
@@ -235,6 +282,224 @@
     });
   }
 
+  // ---------- ENDLESS WAVE RACE (3 meanings per wave) ----------
+  function startEndlessRace() {
+    stopTimers();
+    session = Engine.createWaveSession({
+      allPacks: packs,
+      pack: getSelectedPack()
+    });
+    inputLocked = false;
+    dom.pauseModal.classList.add('hidden');
+    dom.summaryModal.classList.add('hidden');
+    dom.questionCapsule.classList.remove('hidden');
+    if (dom.questionLabel) dom.questionLabel.textContent = 'Chọn từ tiếng Anh tương ứng';
+    dom.meaningBatch.classList.add('hidden');
+    dom.progressDots.classList.remove('hidden');
+    showScreen('play');
+    setRobotMood('idle', 'Chọn từ khớp với nghĩa trên bảng nhé! 🚀');
+    setFeedback('', '');
+    updateHud();
+    renderWave();
+  }
+
+  function renderWave() {
+    if (!session || session.mode !== 'endless_wave') return;
+    var wave = session.currentWave;
+    if (!wave) return;
+
+    var activeMeaning = wave.meanings[wave.activeMeaningIdx];
+    if (activeMeaning) {
+      dom.questionCapsule.className = 'question-capsule';
+      if (dom.questionLabel) {
+        dom.questionLabel.textContent = 'Chọn từ tiếng Anh tương ứng';
+      }
+      var meaningText = activeMeaning.target.meaning;
+      dom.questionWord.textContent = meaningText;
+      dom.questionWord.className = 'question-word' + (
+        meaningText.length > 44 ? ' size-sm' : (meaningText.length > 26 ? ' size-md' : '')
+      );
+    }
+
+    // Show 3 compact progress dots for the current wave
+    dom.progressDots.innerHTML = '';
+    wave.meanings.forEach(function (m, idx) {
+      var dot = document.createElement('span');
+      dot.className = 'prog-dot';
+      if (m.matched) dot.classList.add('correct');
+      else if (idx === wave.activeMeaningIdx) dot.classList.add('current');
+      dom.progressDots.appendChild(dot);
+    });
+
+    // Keep the open 3-meaning list hidden
+    dom.meaningBatch.classList.add('hidden');
+    dom.meaningBatch.innerHTML = '';
+
+    // Render 6 English choices
+    dom.hexGrid.innerHTML = '';
+    wave.choices.forEach(function (choice, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hex-choice'
+        + (choice.eliminated ? ' eliminated' : '')
+        + (choice.matched ? ' matched' : '');
+      btn.setAttribute('data-idx', String(idx));
+      btn.disabled = !!choice.eliminated || !!choice.matched;
+
+      var lenCls = choice.word.length > 18 ? 'len-lg' : (choice.word.length > 12 ? 'len-md' : '');
+      btn.innerHTML =
+        '<div class="hex-frame-outer">' +
+          '<div class="hex-frame-inner">' +
+            '<span class="hex-word ' + lenCls + '">' + escapeHtml(choice.word) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<span class="hex-badge-icon" aria-hidden="true">' + (choice.matched ? '✓' : '') + '</span>';
+
+      btn.addEventListener('click', function () {
+        handleWaveChoice(idx, btn);
+      });
+      dom.hexGrid.appendChild(btn);
+    });
+
+    updateHud();
+  }
+
+  function handleWaveChoice(choiceIdx, btnEl) {
+    if (!session || session.mode !== 'endless_wave' || session.status !== 'playing' || inputLocked) return;
+    var wave = session.currentWave;
+    var choice = wave.choices[choiceIdx];
+    var activeMeaning = wave.meanings[wave.activeMeaningIdx];
+    if (!choice || choice.eliminated || choice.matched || !activeMeaning || activeMeaning.matched) return;
+
+    AudioMgr.unlock();
+    activeMeaning.attempts += 1;
+
+    if (choice.targetIdx === activeMeaning.idx) {
+      // Correct match!
+      activeMeaning.matched = true;
+      choice.matched = true;
+      wave.matchedCount += 1;
+      btnEl.classList.add('correct', 'matched');
+      btnEl.disabled = true;
+      btnEl.querySelector('.hex-badge-icon').textContent = '✓';
+
+      var isFirstTry = activeMeaning.attempts === 1;
+      if (isFirstTry) {
+        session.correctCount += 1;
+        session.streak += 1;
+        session.maxStreak = Math.max(session.maxStreak, session.streak);
+      }
+      var bonus = isFirstTry ? (10 + Math.min(20, (session.streak - 1) * 2)) : 5;
+      session.score += bonus;
+
+      session.encountered.push({
+        wordObj: activeMeaning.target,
+        result: isFirstTry ? 'correct' : 'wrong',
+        attempts: activeMeaning.attempts
+      });
+
+      AudioMgr.playCorrect();
+      spawnFxSprite(btnEl, 'cozy_fx_burst_gold.png', 120);
+      spawnScorePopup('+' + bonus + (session.streak >= 3 ? ' 🔥' : ''));
+      setRobotMood('win', randomPick(ENCOURAGE_WIN));
+      setFeedback(activeMeaning.target.word + (activeMeaning.target.ipa ? '  ' + activeMeaning.target.ipa : ''), 'ok');
+
+      if (wave.matchedCount >= wave.meanings.length) {
+        // Wave cleared! Silently spawn next wave after a short beat
+        inputLocked = true;
+        session.score += 15;
+        spawnScorePopup('+15');
+        setRobotMood('win', randomPick(ENCOURAGE_WIN));
+        updateHud();
+        global.setTimeout(function () {
+          if (!session || session.status !== 'playing') return;
+          Engine.buildWave(session);
+          inputLocked = false;
+          setRobotMood('idle', randomPick(ENCOURAGE_IDLE));
+          setFeedback('', '');
+          renderWave();
+        }, 700);
+      } else {
+        // Advance active meaning to next unmatched slot
+        for (var i = 0; i < wave.meanings.length; i++) {
+          if (!wave.meanings[i].matched) {
+            wave.activeMeaningIdx = i;
+            break;
+          }
+        }
+        renderWave();
+      }
+    } else {
+      // Wrong pick!
+      btnEl.classList.add('wrong');
+      btnEl.querySelector('.hex-badge-icon').textContent = '✗';
+      if (activeMeaning.attempts === 1) session.wrongCount += 1;
+      session.streak = 0;
+      session.lives = Math.max(0, session.lives - 1);
+
+      AudioMgr.playWrong();
+      spawnFxSprite(btnEl, 'cozy_fx_crumbs.png', 100);
+      setRobotMood('sad', randomPick(ENCOURAGE_WRONG));
+      updateHud();
+
+      if (session.lives <= 0) {
+        inputLocked = true;
+        setFeedback('Hết tim rồi! Tổng điểm: ' + session.score, 'err');
+        global.setTimeout(function () {
+          finishWaveGameOver();
+        }, 1050);
+      } else {
+        setFeedback('Chưa chính xác! Còn ' + session.lives + ' tim', 'err');
+        global.setTimeout(function () {
+          if (!btnEl) return;
+          btnEl.classList.remove('wrong');
+          btnEl.querySelector('.hex-badge-icon').textContent = '';
+        }, 420);
+      }
+    }
+  }
+
+  function finishWaveGameOver() {
+    if (!session || session.status === 'gameover_lives') return;
+    stopTimers();
+    session.status = 'gameover_lives';
+    inputLocked = true;
+
+    AudioMgr.playGameOver();
+    Assets.applyImage(dom.summaryArt, 'deco_trophy');
+
+    var playerName = Storage.getPlayerName();
+    var lbResult = Storage.addLeaderboardEntry({
+      name: playerName,
+      score: session.score,
+      wave: session.wave,
+      correct: session.correctCount
+    });
+
+    var answered = session.correctCount + session.wrongCount;
+    var acc = answered > 0 ? Math.round((session.correctCount / answered) * 100) : 0;
+
+    dom.summaryTitle.textContent = 'KẾT THÚC THI ĐUA!';
+    dom.summarySub.textContent = playerName + ' đạt hạng #' + (lbResult.rank > 0 ? lbResult.rank : '-') + ' • ' + session.correctCount + ' câu đúng';
+
+    var starsEarned = session.wave >= 8 ? 3 : (session.wave >= 4 ? 2 : 1);
+    dom.summaryStars.querySelectorAll('img').forEach(function (img, idx) {
+      img.classList.toggle('earned', idx < starsEarned);
+    });
+
+    dom.sumScore.textContent = session.score;
+    dom.sumAccuracy.textContent = acc + '%';
+    dom.sumStreak.textContent = session.maxStreak;
+
+    dom.nextLessonBtn.style.display = 'none';
+    dom.summaryHomeBtn.textContent = '🏆 Bảng xếp hạng';
+
+    dom.reviewHeading.textContent = 'Top bảng xếp hạng';
+    renderLeaderboard(dom.reviewList);
+
+    dom.summaryModal.classList.remove('hidden');
+  }
+
   // ---------- GAMEPLAY ----------
   function startLesson(pack, lesson) {
     stopTimers();
@@ -247,6 +512,11 @@
     inputLocked = false;
     dom.pauseModal.classList.add('hidden');
     dom.summaryModal.classList.add('hidden');
+    dom.questionCapsule.classList.remove('hidden');
+    if (dom.questionLabel) dom.questionLabel.textContent = 'Chọn từ tiếng Anh tương ứng';
+    dom.meaningBatch.classList.add('hidden');
+    dom.progressDots.classList.remove('hidden');
+    dom.summaryHomeBtn.textContent = '⌂ Chọn bài';
     showScreen('play');
     setRobotMood('idle', randomPick(ENCOURAGE_IDLE));
     setFeedback('', '');
@@ -281,8 +551,16 @@
     dom.hudScore.textContent = session.score;
     dom.hudLives.textContent = session.lives;
     dom.hudLivesBox.classList.toggle('danger', session.lives <= 1);
-    dom.hudLessonTag.textContent = 'Gói ' + session.pack.number + ' · ' + session.lesson.title;
-    dom.hudCounter.textContent = (Math.min(session.currentIndex + 1, session.questions.length)) + '/' + session.questions.length;
+    if (session.mode === 'endless_wave') {
+      dom.hudLessonTag.textContent = '🏆 Đua: ' + Storage.getPlayerName();
+      dom.hudCounter.textContent = '✓ ' + session.correctCount;
+      dom.hudTimer.textContent = '∞';
+      dom.hudTimerBox.classList.remove('warn', 'danger');
+    } else {
+      dom.hudLessonTag.textContent = 'Gói ' + session.pack.number + ' · ' + session.lesson.title;
+      dom.hudCounter.textContent = (Math.min(session.currentIndex + 1, session.questions.length)) + '/' + session.questions.length;
+      updateHudTimer();
+    }
 
     if (session.streak >= 2) {
       dom.streakBadge.textContent = '🔥 Chuỗi x' + session.streak;
@@ -291,7 +569,6 @@
       dom.streakBadge.classList.remove('visible');
     }
 
-    updateHudTimer();
     updateHintUi();
   }
 
@@ -455,7 +732,6 @@
       spawnScorePopup('+' + bonus + (session.streak >= 3 ? ' 🔥' : ''));
       setRobotMood('win', randomPick(ENCOURAGE_WIN));
       setFeedback(q.target.word + (q.target.ipa ? '  ' + q.target.ipa : ''), 'ok');
-      AudioMgr.speak(q.target.word, { accent: settings.voiceAccent });
       updateHud();
       renderProgressDots();
 
@@ -519,7 +795,6 @@
           attempts: q.attempts
         });
         setFeedback('Đáp án đúng: ' + q.target.word, 'err');
-        AudioMgr.speak(q.target.word, { accent: settings.voiceAccent });
         renderProgressDots();
 
         global.setTimeout(function () {
@@ -540,6 +815,44 @@
   function triggerHint() {
     if (!session || session.status !== 'playing' || inputLocked) return;
     if (session.hintsLeft <= 0 || session.hintCooldown > 0) return;
+
+    if (session.mode === 'endless_wave') {
+      var wave = session.currentWave;
+      var active = wave && wave.meanings[wave.activeMeaningIdx];
+      if (!wave || !active || active.matched) return;
+      var wrongWaveIdx = [];
+      wave.choices.forEach(function (c, idx) {
+        if (c.targetIdx !== active.idx && !c.eliminated && !c.matched) wrongWaveIdx.push(idx);
+      });
+      if (wrongWaveIdx.length === 0) return;
+      AudioMgr.unlock();
+      AudioMgr.playHint();
+      session.hintsLeft -= 1;
+      var picked = Engine.shuffle(wrongWaveIdx).slice(0, Math.min(2, wrongWaveIdx.length));
+      var wBtns = dom.hexGrid.querySelectorAll('.hex-choice');
+      picked.forEach(function (idx) {
+        wave.choices[idx].eliminated = true;
+        if (wBtns[idx]) {
+          wBtns[idx].disabled = true;
+          wBtns[idx].classList.add('eliminated');
+          spawnFxSprite(wBtns[idx], 'cozy_fx_splash.png', 90);
+        }
+      });
+      setFeedback('Đã loại ' + picked.length + ' đáp án không khớp nghĩa số ' + (wave.activeMeaningIdx + 1) + '!', 'info');
+      session.hintCooldown = 4;
+      updateHintUi();
+      if (hintCooldownInterval) global.clearInterval(hintCooldownInterval);
+      hintCooldownInterval = global.setInterval(function () {
+        if (!session || session.status !== 'playing') return;
+        session.hintCooldown = Math.max(0, session.hintCooldown - 1);
+        updateHintUi();
+        if (session.hintCooldown <= 0) {
+          global.clearInterval(hintCooldownInterval);
+          hintCooldownInterval = null;
+        }
+      }, 1000);
+      return;
+    }
 
     var q = session.questions[session.currentIndex];
     if (!q) return;
@@ -598,7 +911,9 @@
   function pauseGame() {
     if (!session || session.status !== 'playing') return;
     session.status = 'paused';
-    dom.pauseSub.textContent = 'Gói ' + session.pack.number + ' · ' + session.lesson.title + ' (' + formatTime(session.timeLeft) + ' còn lại)';
+    dom.pauseSub.textContent = session.mode === 'endless_wave'
+      ? ('Đấu trường · ' + session.score + ' điểm')
+      : ('Gói ' + session.pack.number + ' · ' + session.lesson.title + ' (' + formatTime(session.timeLeft) + ' còn lại)');
     dom.pauseModal.classList.remove('hidden');
     AudioMgr.playPop();
   }
@@ -762,7 +1077,64 @@
 
   // ---------- EVENT BINDING ----------
   function bindEvents() {
-    dom.roundPills.querySelectorAll('.round-pill').forEach(function (pill) {
+    // Start / Arena screen
+    if (dom.openNameModalBtn) {
+      dom.openNameModalBtn.addEventListener('click', function () {
+        AudioMgr.unlock();
+        AudioMgr.playPop();
+        if (dom.playerNameInput) dom.playerNameInput.value = Storage.getPlayerName();
+        if (dom.nameSavedHint) dom.nameSavedHint.textContent = '';
+        if (dom.nameGateModal) dom.nameGateModal.classList.remove('hidden');
+        global.setTimeout(function () {
+          if (dom.playerNameInput) dom.playerNameInput.focus();
+        }, 100);
+      });
+    }
+    if (dom.saveNameBtn) {
+      dom.saveNameBtn.addEventListener('click', function () {
+        AudioMgr.unlock();
+        var raw = dom.playerNameInput ? dom.playerNameInput.value.trim() : '';
+        if (!raw) {
+          if (dom.nameSavedHint) {
+            dom.nameSavedHint.style.color = '#a8324a';
+            dom.nameSavedHint.textContent = 'Vui lòng nhập tên của bạn!';
+          }
+          if (dom.playerNameInput) dom.playerNameInput.focus();
+          return;
+        }
+        AudioMgr.playPop();
+        var saved = Storage.setPlayerName(raw);
+        if (dom.playerNameDisplay) dom.playerNameDisplay.textContent = saved;
+        if (dom.nameSavedHint) dom.nameSavedHint.textContent = '';
+        if (dom.nameGateModal) dom.nameGateModal.classList.add('hidden');
+        renderLeaderboard(dom.leaderboardList);
+      });
+    }
+    if (dom.playerNameInput) {
+      dom.playerNameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && dom.saveNameBtn) dom.saveNameBtn.click();
+      });
+    }
+    if (dom.startRaceBtn) {
+      dom.startRaceBtn.addEventListener('click', function () {
+        AudioMgr.unlock();
+        AudioMgr.playPop();
+        if (!Storage.hasPlayerName()) {
+          renderStartScreen();
+          return;
+        }
+        startEndlessRace();
+      });
+    }
+    if (dom.backToStartBtn) {
+      dom.backToStartBtn.addEventListener('click', function () {
+        AudioMgr.unlock();
+        AudioMgr.playPop();
+        showScreen('start');
+      });
+    }
+
+    if (dom.roundPills) dom.roundPills.querySelectorAll('.round-pill').forEach(function (pill) {
       pill.addEventListener('click', function () {
         AudioMgr.unlock();
         AudioMgr.playPop();
@@ -775,7 +1147,7 @@
     // Play screen buttons
     dom.playBackBtn.addEventListener('click', function () {
       AudioMgr.playPop();
-      showScreen('home');
+      showScreen(session && session.mode === 'endless_wave' ? 'start' : 'home');
     });
     dom.playPauseBtn.addEventListener('click', pauseGame);
     dom.hintDroneBtn.addEventListener('click', triggerHint);
@@ -787,11 +1159,13 @@
     dom.resumeBtn.addEventListener('click', resumeGame);
     dom.restartFromPauseBtn.addEventListener('click', function () {
       AudioMgr.playPop();
-      if (session) startLesson(session.pack, session.lesson);
+      if (!session) return;
+      if (session.mode === 'endless_wave') startEndlessRace();
+      else startLesson(session.pack, session.lesson);
     });
     dom.exitToHomeBtn.addEventListener('click', function () {
       AudioMgr.playPop();
-      showScreen('home');
+      showScreen(session && session.mode === 'endless_wave' ? 'start' : 'home');
     });
 
     // Summary modal
@@ -804,11 +1178,13 @@
     });
     dom.replayBtn.addEventListener('click', function () {
       AudioMgr.playPop();
-      if (session) startLesson(session.pack, session.lesson);
+      if (!session) return;
+      if (session.mode === 'endless_wave') startEndlessRace();
+      else startLesson(session.pack, session.lesson);
     });
     dom.summaryHomeBtn.addEventListener('click', function () {
       AudioMgr.playPop();
-      showScreen('home');
+      showScreen(session && session.mode === 'endless_wave' ? 'start' : 'home');
     });
 
     // CSV modal close button
@@ -838,7 +1214,10 @@
       if (e.key >= '1' && e.key <= '6') {
         var idx = parseInt(e.key, 10) - 1;
         var btn = dom.hexGrid.querySelector('.hex-choice[data-idx="' + idx + '"]');
-        if (btn && !btn.disabled) handleChoice(idx, btn);
+        if (btn && !btn.disabled) {
+          if (session.mode === 'endless_wave') handleWaveChoice(idx, btn);
+          else handleChoice(idx, btn);
+        }
       }
     });
 
@@ -852,7 +1231,8 @@
     cacheDom();
 
     // Apply primary image assets with automatic SVG fallbacks
-    Assets.applyImage(dom.homeMascot, 'robot_idle');
+    if (dom.startMascot) Assets.applyImage(dom.startMascot, 'robot_idle');
+    if (dom.homeMascot) Assets.applyImage(dom.homeMascot, 'robot_idle');
     Assets.applyImage(dom.robotMascot, 'robot_idle');
     Assets.applyImage(dom.droneHintImg, 'drone_star_hint');
     Assets.applyImage(dom.summaryArt, 'deco_trophy');
@@ -863,7 +1243,7 @@
 
     syncAudioButtons();
     bindEvents();
-    showScreen('home');
+    showScreen('start');
   }
 
   if (document.readyState === 'loading') {

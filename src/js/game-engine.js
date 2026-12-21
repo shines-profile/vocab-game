@@ -174,9 +174,112 @@
     };
   }
 
+  function buildWave(session) {
+    var pool = session.pool;
+    var batchSize = 3;
+    var targets = [];
+    var usedWords = {};
+
+    // Refill deck if fewer than batchSize words remain
+    if (session.deck.length < batchSize) {
+      session.deck = shuffle(pool);
+    }
+
+    while (targets.length < batchSize && session.deck.length > 0) {
+      var candidate = session.deck.pop();
+      var key = candidate.word.toLowerCase();
+      if (usedWords[key]) continue;
+      // Avoid duplicate meanings inside the same wave
+      var dupMeaning = targets.some(function (t) {
+        return t.meaning.toLowerCase() === candidate.meaning.toLowerCase();
+      });
+      if (dupMeaning) continue;
+      usedWords[key] = true;
+      targets.push(candidate);
+    }
+
+    // Pick 3 distractors so total choices = 6
+    var distractors = [];
+    var shuffledPool = shuffle(pool);
+    for (var i = 0; i < shuffledPool.length && distractors.length < (6 - targets.length); i++) {
+      var d = shuffledPool[i];
+      var dKey = d.word.toLowerCase();
+      if (usedWords[dKey]) continue;
+      usedWords[dKey] = true;
+      distractors.push(d);
+    }
+
+    var choices = shuffle(targets.concat(distractors)).map(function (item) {
+      var targetIdx = -1;
+      for (var t = 0; t < targets.length; t++) {
+        if (targets[t].word.toLowerCase() === item.word.toLowerCase()) {
+          targetIdx = t;
+          break;
+        }
+      }
+      return {
+        id: item.id,
+        word: item.word,
+        targetIdx: targetIdx, // 0, 1, 2 if matches a meaning in this wave; -1 if distractor
+        eliminated: false,
+        matched: false
+      };
+    });
+
+    var meanings = targets.map(function (target, idx) {
+      return {
+        idx: idx,
+        target: target,
+        matched: false,
+        attempts: 0
+      };
+    });
+
+    session.wave += 1;
+    session.currentWave = {
+      number: session.wave,
+      meanings: meanings,
+      choices: choices,
+      activeMeaningIdx: 0,
+      matchedCount: 0
+    };
+    return session.currentWave;
+  }
+
+  function createWaveSession(options) {
+    var allPacks = options.allPacks || [];
+    var pool = collectAllPool(allPacks);
+    if (pool.length === 0 && options.pack) {
+      pool = collectPackPool(options.pack);
+    }
+    var session = {
+      mode: 'endless_wave',
+      pool: pool,
+      deck: shuffle(pool),
+      wave: 0,
+      currentWave: null,
+      score: 0,
+      lives: 3,
+      maxLives: 3,
+      streak: 0,
+      maxStreak: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      hintsLeft: 3,
+      maxHints: 3,
+      hintCooldown: 0,
+      status: 'playing', // 'playing' | 'paused' | 'gameover_lives'
+      encountered: []
+    };
+    buildWave(session);
+    return session;
+  }
+
   global.SpaceToeic = global.SpaceToeic || {};
   global.SpaceToeic.GameEngine = {
     createSession: createSession,
+    createWaveSession: createWaveSession,
+    buildWave: buildWave,
     finalizeSummary: finalizeSummary,
     shuffle: shuffle
   };
