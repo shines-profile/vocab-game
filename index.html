@@ -28,8 +28,17 @@
            ==================================================== -->
       <section class="screen" id="startScreen" aria-label="Màn hình bắt đầu thi đua">
         <div class="arena-hero">
-          <img id="startMascot" class="arena-mascot" alt="Mascot Star TOEIC">
-          <h1 class="arena-title">ĐẤU TRƯỜNG TOEIC</h1>
+          <img id="startMascot" class="arena-mascot" alt="Mascot đầu bếp">
+          <div class="arena-ribbon">
+            <svg viewBox="0 0 360 80" class="arena-ribbon-svg" aria-label="ĐẤU TRƯỜNG TOEIC">
+              <defs>
+                <path id="ribbonCurve" d="M 30 56 Q 180 28 330 56" />
+              </defs>
+              <text class="arena-ribbon-text">
+                <textPath href="#ribbonCurve" startOffset="50%" text-anchor="middle">ĐẤU TRƯỜNG TOEIC</textPath>
+              </text>
+            </svg>
+          </div>
           <div class="player-badge-row">
             <span class="player-badge" id="playerNameDisplay">—</span>
             <button type="button" class="btn-edit-name" id="openNameModalBtn" title="Đổi tên">Đổi tên</button>

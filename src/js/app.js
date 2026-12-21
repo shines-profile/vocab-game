@@ -185,7 +185,7 @@
       el.innerHTML =
         '<span class="lb-rank' + rankCls + '">' + rank + '</span>' +
         '<span class="lb-name">' + escapeHtml(row.name) + '</span>' +
-        '<span class="lb-score">' + (row.score || 0) + '</span>';
+        '<span class="lb-score">' + (row.score || 0) + 'đ</span>';
       container.appendChild(el);
     });
   }
@@ -1231,7 +1231,7 @@
     cacheDom();
 
     // Apply primary image assets with automatic SVG fallbacks
-    if (dom.startMascot) Assets.applyImage(dom.startMascot, 'robot_idle');
+    if (dom.startMascot) dom.startMascot.src = 'public/assets/images/home_pig.png';
     if (dom.homeMascot) Assets.applyImage(dom.homeMascot, 'robot_idle');
     Assets.applyImage(dom.robotMascot, 'robot_idle');
     Assets.applyImage(dom.droneHintImg, 'drone_star_hint');
