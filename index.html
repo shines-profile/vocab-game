@@ -24,45 +24,45 @@
       <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
 
       <!-- ====================================================
-           HOME SCREEN — Chọn bộ CSV & Lesson
+           START SCREEN — Trang chính thi đua (Tên, Bắt đầu & BXH)
            ==================================================== -->
-      <section class="screen" id="homeScreen" aria-label="Màn hình chọn bài">
-        <header class="home-header">
-          <div class="brand-hero">
-            <img id="homeMascot" class="brand-mascot" alt="Robot phi hành gia Star TOEIC">
-            <div class="brand-text">
-              <h1 class="brand-title">STAR TOEIC</h1>
-              <p class="brand-subtitle" id="homeSubtitle">Phiêu lưu từ vựng vũ trụ</p>
-            </div>
-          </div>
-          <div class="home-star-pill" title="Tổng sao tốt nhất đã đạt">
-            <img src="public/assets/images/cozy_icon_star.png" alt="Sao">
-            <span id="homeTotalStars">0</span>
-          </div>
-        </header>
-
-        <!-- 3 Pack Tabs -->
-        <div class="pack-tabs" id="packTabs" role="tablist" aria-label="Chọn gói từ vựng"></div>
-
-        <!-- Lesson Bar + Round Length -->
-        <div class="lesson-bar">
-          <div class="lesson-bar-title" id="lessonBarTitle">Danh sách bài học</div>
-          <div class="round-pills" id="roundPills" role="group" aria-label="Số câu mỗi lượt">
-            <button type="button" class="round-pill" data-len="10">10 từ</button>
-            <button type="button" class="round-pill" data-len="15">15 từ</button>
-            <button type="button" class="round-pill" data-len="all">Tất cả</button>
+      <section class="screen" id="startScreen" aria-label="Màn hình bắt đầu thi đua">
+        <div class="arena-hero">
+          <img id="startMascot" class="arena-mascot" alt="Mascot Star TOEIC">
+          <h1 class="arena-title">ĐẤU TRƯỜNG TOEIC</h1>
+          <div class="player-badge-row">
+            <span class="player-badge" id="playerNameDisplay">—</span>
+            <button type="button" class="btn-edit-name" id="openNameModalBtn" title="Đổi tên">Đổi tên</button>
           </div>
         </div>
 
-        <!-- Scrollable Lesson Grid -->
-        <div class="lesson-list-scroll">
-          <div class="lesson-grid" id="lessonGrid"></div>
-        </div>
+        <button type="button" class="btn-start-race" id="startRaceBtn">
+          <span>BẮT ĐẦU</span>
+        </button>
 
-        <div class="home-footer-note" id="homeFooterNote">
-          Dữ liệu lưu tự động trên trình duyệt • Nhấn bài để phóng tàu!
+        <div class="leaderboard-card">
+          <div class="leaderboard-header">
+            <span class="leaderboard-title">🏆 Bảng xếp hạng</span>
+            <span class="leaderboard-sub">Top điểm cao</span>
+          </div>
+          <div class="leaderboard-list" id="leaderboardList"></div>
         </div>
       </section>
+
+      <!-- ====================================================
+           NAME GATE MODAL — Bắt nhập tên trên trình duyệt mới
+           ==================================================== -->
+      <div class="modal-backdrop hidden" id="nameGateModal" role="dialog" aria-modal="true" aria-labelledby="nameGateTitle">
+        <div class="modal-card name-gate-card">
+          <h2 class="modal-title" id="nameGateTitle">NHẬP TÊN CỦA BẠN</h2>
+          <p class="modal-sub">Tên sẽ hiển thị trên bảng xếp hạng</p>
+          <input type="text" id="playerNameInput" class="player-name-input" maxlength="20" placeholder="Ví dụ: Minh Anh..." aria-label="Nhập tên của bạn">
+          <div class="name-saved-hint" id="nameSavedHint"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn-start-race" id="saveNameBtn" style="padding:12px 18px;font-size:16px;">XÁC NHẬN</button>
+          </div>
+        </div>
+      </div>
 
       <!-- ====================================================
            PLAY SCREEN — Màn hình Chơi game
@@ -109,10 +109,11 @@
         <div class="question-zone">
           <div class="question-capsule" id="questionCapsule">
             <div class="question-content">
-              <span class="question-label">Chọn từ tiếng Anh tương ứng</span>
+              <span class="question-label" id="questionLabel">Chọn từ tiếng Anh tương ứng</span>
               <h2 class="question-word" id="questionWord">...</h2>
             </div>
           </div>
+          <div class="meaning-batch hidden" id="meaningBatch" aria-label="3 nghĩa của đợt hiện tại"></div>
           <div class="progress-dots" id="progressDots" aria-label="Tiến độ lượt chơi"></div>
         </div>
 
